@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Hitster Scanner</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/html5-qrcode" defer></script>
+<style>
+  :root{
+    --bg:#16110d;
+    --bg2:#1f1812;
+    --cream:#f4ece0;
+    --muted:#a08e78;
+    --accent:#ff5a36;
+    --accent2:#ffc23d;
+    --line:rgba(244,236,224,.12);
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    font-family:"Bricolage Grotesque",sans-serif;
+    background:
+      radial-gradient(120% 80% at 50% -10%, rgba(255,90,54,.18), transparent 60%),
+      radial-gradient(90% 60% at 100% 110%, rgba(255,194,61,.10), transparent 55%),
+      var(--bg);
+    color:var(--cream);
+    min-height:100dvh;
+    display:flex;align-items:center;justify-content:center;
+    padding:24px;
+    overflow:hidden;
+    -webkit-tap-highlight-color:transparent;
+  }
+  .app{width:100%;max-width:420px;text-align:center}
+  .brand{font-size:13px;letter-spacing:.32em;text-transform:uppercase;
+    font-family:"Space Mono",monospace;color:var(--accent2);margin-bottom:6px}
+  h1{font-size:clamp(40px,13vw,58px);font-weight:800;line-height:.92;
+    letter-spacing:-.03em;margin-bottom:30px}
+  h1 .em{color:var(--accent);font-style:italic}
+
+  /* The record / scan button */
+  .disc{
+    position:relative;width:min(74vw,290px);aspect-ratio:1;margin:0 auto;
+    border-radius:50%;border:none;cursor:pointer;color:var(--cream);
+    background:
+      radial-gradient(circle at 50% 50%, var(--bg2) 0 26%, transparent 26.5%),
+      repeating-radial-gradient(circle at 50% 50%, #241b14 0 2px, #1b140f 2px 5px),
+      conic-gradient(from 0deg, #2a2017, #1a130e, #2a2017);
+    box-shadow:0 24px 60px rgba(0,0,0,.55), inset 0 0 0 2px rgba(255,90,54,.35),
+      inset 0 0 60px rgba(0,0,0,.6);
+    display:flex;align-items:center;justify-content:center;
+    transition:transform .25s cubic-bezier(.2,.8,.2,1), box-shadow .25s;
+  }
+  .disc:active{transform:scale(.96)}
+  .disc::after{content:"";position:absolute;width:14%;aspect-ratio:1;border-radius:50%;
+    background:var(--accent);box-shadow:0 0 0 6px var(--bg2),0 0 24px rgba(255,90,54,.6)}
+  .disc .lbl{position:relative;z-index:2;font-weight:800;font-size:19px;
+    letter-spacing:.02em;transform:translateY(-46px);text-shadow:0 2px 8px #000}
+  .spinning{animation:spin 3.4s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  .hint{margin-top:26px;color:var(--muted);font-size:15px;line-height:1.5;
+    min-height:46px;padding:0 10px}
+  .hint b{color:var(--cream)}
+
+  .row{display:flex;gap:12px;margin-top:26px}
+  .btn{flex:1;border:1px solid var(--line);background:var(--bg2);color:var(--cream);
+    font-family:inherit;font-weight:600;font-size:16px;padding:16px;border-radius:16px;
+    cursor:pointer;transition:transform .15s, background .15s, border-color .15s}
+  .btn:active{transform:scale(.97)}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#1a0f0a}
+  .btn.ghost{background:transparent}
+  .btn:disabled{opacity:.4}
+
+  #reader{width:100%;max-width:340px;margin:0 auto;border-radius:20px;overflow:hidden;
+    border:1px solid var(--line);background:#000}
+  #reader video{display:block;width:100%!important;height:auto!important}
+
+  .login .disc{cursor:default;opacity:.5}
+  .login-btn{margin-top:8px;display:inline-flex;align-items:center;gap:10px;
+    background:#1DB954;color:#04270f;border:none;font-family:inherit;font-weight:800;
+    font-size:18px;padding:18px 30px;border-radius:40px;cursor:pointer;
+    box-shadow:0 12px 30px rgba(29,185,84,.35);transition:transform .15s}
+  .login-btn:active{transform:scale(.96)}
+
+  .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(120%);
+    background:#2a2017;border:1px solid var(--line);color:var(--cream);padding:14px 20px;
+    border-radius:14px;font-size:14px;max-width:90vw;transition:transform .3s;z-index:50;
+    box-shadow:0 12px 30px rgba(0,0,0,.5)}
+  .toast.show{transform:translateX(-50%) translateY(0)}
+  .hide{display:none!important}
+  .config-warn{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;
+    justify-content:center;padding:30px;z-index:99;text-align:left}
+  .config-warn code{background:#2a2017;padding:2px 7px;border-radius:6px;
+    font-family:"Space Mono",monospace;color:var(--accent2)}
+  .config-warn .card{max-width:440px;line-height:1.6}
+</style>
+</head>
+<body>
+
+<div class="app">
+  <div class="brand">eigen editie</div>
+  <h1>Hit<span class="em">ster</span></h1>
+
+  <!-- LOGIN -->
+  <div id="screen-login" class="login hide">
+    <div class="disc"><span class="lbl">scan</span></div>
+    <p class="hint">Verbind eenmalig met je Spotify-account om te kunnen spelen.</p>
+    <div class="row" style="justify-content:center">
+      <button class="login-btn" onclick="login()">Verbind met Spotify</button>
+    </div>
+  </div>
+
+  <!-- IDLE / SCAN -->
+  <div id="screen-idle" class="hide">
+    <button class="disc" onclick="startScan()"><span class="lbl">scan kaartje</span></button>
+    <p class="hint" id="idle-hint">Tik op de plaat en richt op de QR-code.</p>
+  </div>
+
+  <!-- SCANNING -->
+  <div id="screen-scan" class="hide">
+    <div id="reader"></div>
+    <p class="hint">Richt de camera op de QR-code…</p>
+    <div class="row">
+      <button class="btn ghost" onclick="stopScan(true)">Annuleren</button>
+    </div>
+  </div>
+
+  <!-- PLAYING -->
+  <div id="screen-play" class="hide">
+    <div class="disc spinning"><span class="lbl">speelt af</span></div>
+    <p class="hint">Het nummer speelt op je telefoon.<br><b>Kijk niet op je vergrendelscherm 😉</b></p>
+    <div class="row">
+      <button class="btn" id="pauseBtn" onclick="togglePause()">Pauze</button>
+      <button class="btn primary" onclick="startScan()">Volgende kaartje</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- Config-waarschuwing (verschijnt als Client ID niet is ingevuld) -->
+<div class="config-warn hide" id="configWarn">
+  <div class="card">
+    <h2 style="margin-bottom:14px;color:var(--accent)">Nog één ding instellen</h2>
+    <p>Open dit bestand en vul bovenin bij <code>CLIENT_ID</code> jouw Spotify Client ID in.</p>
+    <p style="margin-top:12px">En zet in het Spotify-dashboard deze Redirect URI:</p>
+    <p style="margin-top:8px"><code id="redirectShow"></code></p>
+  </div>
+</div>
+
+<script>
+/* ====== INSTELLINGEN — vul je eigen Client ID in ====== */
+const CLIENT_ID = "4b2f48fb618a407dac7805146409fb80";
+/* ====================================================== */
+
+const REDIRECT_URI = window.location.origin + window.location.pathname;
+const SCOPES = "user-modify-playback-state user-read-playback-state";
+const AUTH = "https://accounts.spotify.com/authorize";
+const TOKEN = "https://accounts.spotify.com/api/token";
+let html5qr = null, isPaused = false;
+
+document.getElementById("redirectShow").textContent = REDIRECT_URI;
+
+/* ---------- PKCE helpers ---------- */
+function rnd(n){const a=new Uint8Array(n);crypto.getRandomValues(a);
+  return Array.from(a,b=>("0"+(b&0xff).toString(16)).slice(-2)).join("").slice(0,n);}
+async function sha256(s){const d=new TextEncoder().encode(s);
+  return crypto.subtle.digest("SHA-256",d);}
+function b64url(buf){return btoa(String.fromCharCode(...new Uint8Array(buf)))
+  .replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");}
+
+/* ---------- Auth ---------- */
+async function login(){
+  const verifier = rnd(96);
+  localStorage.setItem("pkce_verifier", verifier);
+  const challenge = b64url(await sha256(verifier));
+  const p = new URLSearchParams({
+    client_id:CLIENT_ID, response_type:"code", redirect_uri:REDIRECT_URI,
+    scope:SCOPES, code_challenge_method:"S256", code_challenge:challenge
+  });
+  location.href = `${AUTH}?${p}`;
+}
+
+async function exchangeCode(code){
+  const verifier = localStorage.getItem("pkce_verifier");
+  const body = new URLSearchParams({
+    client_id:CLIENT_ID, grant_type:"authorization_code", code,
+    redirect_uri:REDIRECT_URI, code_verifier:verifier
+  });
+  const r = await fetch(TOKEN,{method:"POST",
+    headers:{"Content-Type":"application/x-www-form-urlencoded"},body});
+  const d = await r.json();
+  if(d.access_token) saveToken(d);
+}
+
+function saveToken(d){
+  localStorage.setItem("access_token", d.access_token);
+  if(d.refresh_token) localStorage.setItem("refresh_token", d.refresh_token);
+  localStorage.setItem("expires_at", Date.now() + (d.expires_in-60)*1000);
+}
+
+async function getToken(){
+  let t = localStorage.getItem("access_token");
+  const exp = +localStorage.getItem("expires_at")||0;
+  if(t && Date.now() < exp) return t;
+  const rt = localStorage.getItem("refresh_token");
+  if(!rt) return null;
+  const body = new URLSearchParams({client_id:CLIENT_ID,grant_type:"refresh_token",refresh_token:rt});
+  const r = await fetch(TOKEN,{method:"POST",
+    headers:{"Content-Type":"application/x-www-form-urlencoded"},body});
+  const d = await r.json();
+  if(d.access_token){saveToken(d);return d.access_token;}
+  return null;
+}
+
+/* ---------- Spotify afspelen ---------- */
+function parseTrackId(text){
+  let m = text.match(/track[:/]([A-Za-z0-9]{22})/);  // URI of open.spotify.com link
+  if(m) return m[1];
+  m = text.match(/^([A-Za-z0-9]{22})$/);             // kale ID
+  if(m) return m[1];
+  return null;
+}
+
+async function playTrack(id){
+  const token = await getToken();
+  if(!token){show("login");return;}
+  const h = {Authorization:"Bearer "+token,"Content-Type":"application/json"};
+  // zoek een actief Spotify-apparaat (jouw telefoon)
+  let deviceId = null;
+  try{
+    const dr = await fetch("https://api.spotify.com/v1/me/player/devices",{headers:h});
+    const dd = await dr.json();
+    const list = dd.devices||[];
+    deviceId = (list.find(x=>x.is_active)||list[0]||{}).id || null;
+  }catch(e){}
+  if(!deviceId){
+    toast("Open even de Spotify-app op je telefoon en speel 1 seconde iets af, dan opnieuw scannen.");
+    show("idle");return;
+  }
+  const url = "https://api.spotify.com/v1/me/player/play?device_id="+deviceId;
+  const r = await fetch(url,{method:"PUT",headers:h,
+    body:JSON.stringify({uris:["spotify:track:"+id]})});
+  if(r.status===204 || r.ok){ isPaused=false; document.getElementById("pauseBtn").textContent="Pauze"; show("play"); }
+  else if(r.status===403){ toast("Hiervoor is Spotify Premium nodig."); show("idle"); }
+  else { toast("Afspelen lukte niet. Staat de Spotify-app open?"); show("idle"); }
+}
+
+async function togglePause(){
+  const token = await getToken(); if(!token)return;
+  const h={Authorization:"Bearer "+token};
+  const ep = isPaused ? "play" : "pause";
+  await fetch("https://api.spotify.com/v1/me/player/"+ep,{method:"PUT",headers:h});
+  isPaused=!isPaused;
+  document.getElementById("pauseBtn").textContent = isPaused ? "Hervat" : "Pauze";
+}
+
+/* ---------- QR scannen ---------- */
+async function startScan(){
+  show("scan");
+  if(!window.Html5Qrcode){ setTimeout(startScan,300); return; }
+  html5qr = new Html5Qrcode("reader",{verbose:false});
+  try{
+    await html5qr.start({facingMode:"environment"},
+      {fps:10, qrbox:{width:220,height:220}},
+      onScan, ()=>{});
+  }catch(e){ toast("Geen toegang tot de camera."); show("idle"); }
+}
+
+async function onScan(text){
+  const id = parseTrackId(text);
+  await stopScan(false);
+  if(!id){ toast("Geen Spotify-nummer in deze QR-code."); show("idle"); return; }
+  await playTrack(id);
+}
+
+async function stopScan(back){
+  if(html5qr){ try{await html5qr.stop(); html5qr.clear();}catch(e){} html5qr=null; }
+  if(back) show("idle");
+}
+
+/* ---------- UI ---------- */
+function show(name){
+  ["login","idle","scan","play"].forEach(s=>
+    document.getElementById("screen-"+s).classList.toggle("hide", s!==name));
+}
+let toastT;
+function toast(msg){
+  const t=document.getElementById("toast"); t.textContent=msg; t.classList.add("show");
+  clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove("show"),3800);
+}
+
+/* ---------- Start ---------- */
+(async function init(){
+  if(CLIENT_ID==="PLAK_HIER_JE_CLIENT_ID"){
+    document.getElementById("configWarn").classList.remove("hide"); return;
+  }
+  const params = new URLSearchParams(location.search);
+  if(params.get("code")){
+    await exchangeCode(params.get("code"));
+    history.replaceState({},"",REDIRECT_URI); // url opschonen
+  }
+  const token = await getToken();
+  show(token ? "idle" : "login");
+})();
+</script>
+</body>
+</html>
